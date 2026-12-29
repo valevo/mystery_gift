@@ -1,7 +1,7 @@
 import { geoMercator, geoPath, geoContains } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
 import { topo50, topo110, countries, clues } from 'game-data';
-import { rng, wood, seaTile, paperTile, scene } from './art.js';
+import { rng, seaTile, paperTile, scene } from './art.js';
 
 const $ = (id) => document.getElementById(id);
 const byCode = Object.fromEntries(countries.map((c) => [c.code, c]));
@@ -267,7 +267,6 @@ const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.
 const daily = () => start('Daily Expedition', today()), fresh = () => start('Random Expedition', (Math.random() * 2 ** 31) | 0);
 $('daily').onclick = daily; $('random').onclick = $('again').onclick = fresh; $('back').onclick = () => { run = null; marks = []; show('home'); };
 $('date').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
-document.body.style.backgroundImage = `url(${wood().toDataURL()})`;
 document.documentElement.style.setProperty('--paper', `url(${paperTile('#f8eedb', 1).toDataURL()})`);
 scene($('banner'), 0.55, true);
 new ResizeObserver(size).observe(cv);

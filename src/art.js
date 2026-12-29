@@ -4,26 +4,6 @@ export function rng(seed) {
 }
 const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
 
-export function wood() {
-  const [c, g] = sheet(360, 160), r = rng(7), plank = 20;
-  for (let y = 0; y < 160; y += plank) {
-    let x = -Math.floor(r() * 150);
-    while (x < 360) {
-      const w = 130 + Math.floor(r() * 120), l = 21 + r() * 5;
-      g.fillStyle = `hsl(23 42% ${l}%)`; g.fillRect(x, y, w, plank);
-      for (let i = 0; i < 6; i++) {
-        const gy = y + 2 + i * 3, amp = r() * 1.6, f = 0.04 + r() * 0.05, ph = r() * 6;
-        g.fillStyle = `hsl(22 45% ${l - 4 - r() * 3}%)`;
-        for (let k = 0; k < w; k++) if (r() > 0.12) g.fillRect(x + k, Math.round(gy + Math.sin(k * f + ph) * amp), 1, 1);
-      }
-      g.fillStyle = '#23120a'; g.fillRect(x, y, 1, plank); x += w;
-    }
-    g.fillStyle = '#23120a'; g.fillRect(0, y, 360, 1);
-    g.fillStyle = '#ffffff0d'; g.fillRect(0, y + 1, 360, 1);
-  }
-  return c;
-}
-
 export function seaTile(d) {
   const [c, g] = sheet(256 * d, 256 * d), r = rng(21);
   g.scale(d, d); g.fillStyle = '#a9c2c9'; g.fillRect(0, 0, 256, 256);
