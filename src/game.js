@@ -1,7 +1,7 @@
 import { geoMercator, geoPath, geoContains } from 'd3-geo';
 import { feature, mesh } from 'topojson-client';
-import { topo50, topo110, countries, clues } from 'game-data';
-import { rng, seaTile, paperTile, scene } from './art.js';
+import { topo50, topo110, countries, clues, expedition, reservation } from 'game-data';
+import { rng, seaTile, paperTile, scene, icon } from './art.js';
 
 const $ = (id) => document.getElementById(id);
 const byCode = Object.fromEntries(countries.map((c) => [c.code, c]));
@@ -36,10 +36,11 @@ const dots = countries.filter((c) => c.area < 6000);
 
 const NAMES = ['Common', 'Uncommon', 'Rare', 'Elusive', 'Farflung'];
 const KM = [40, 55, 70, 85, 100]; // what each rarity is worth
-const INK = ['#5f7fa0', '#e6c04f', '#e08f3c', '#c9552f', '#8a1c3c'];
+const INK = ['#c9b48c', '#2c9d6c', '#ff5252', '#9d7bff', '#ffd166'];
 
 // Distance: how far down the "comes to mind" order an answer sits among everything that fits the clue.
 function worth(clue) {
+  if (clue.km) return clue.km;
   const s = clue.ok.map((k) => byCode[k]);
   const out = {};
   for (const c of s) {
@@ -96,7 +97,7 @@ function place(at, x = W / 2) {
 const ground = (x, y) => { const k = scale(); return proj.invert([wrap(cx + (x - W / 2) / k, SIZE), cy + (y - H / 2) / k]); };
 const fillOf = (c) => {
   if (!c) return '#d5cfb6';
-  if (shown) return c.code in shown ? INK[level(shown[c.code])] : '#cfd2bf';
+  if (shown) return c.code in shown ? INK[level(shown[c.code])] : '#e9e8dd';
   return pin === c ? '#e9a987' : '#ecdeb8';
 };
 const paper = (color, k) => {
@@ -178,7 +179,7 @@ function flyTo(at, z) {
 }
 
 function pick(x, y) {
-  if (shown || !run || run.at > 4) return;
+  if (shown || !run || run.at >= run.set.length) return;
   let hit = null, best = 13;
   for (const c of dots) { const p = place(c.at, x), d = Math.hypot(p[0] - x, p[1] - y); if (d < best) { best = d; hit = c; } }
   let spot = hit && hit.at;
@@ -216,35 +217,50 @@ $('in').onclick = () => { flight++; setZoom(zoom * 1.6); }; $('out').onclick = (
 // ---------- play ----------
 let run = null;
 const say = (t, tag) => { $('say').replaceChildren(...(tag ? [el('small', '', tag), ' '] : []), t); };
-const sail = () => { scene($('strip'), run ? total() / 500 : 0); $('score').textContent = run ? total() : 0; };
+const sail = () => { scene($('strip'), run ? total() / (100 * run.set.length) : 0); $('score').textContent = run ? total() : 0; };
 const show = (id) => { for (const s of ['home', 'play', 'end']) $(s).hidden = s !== id; document.body.className = id; $('side').scrollTop = 0; flight++; zoom = 1; size(); };
 const total = () => run.got.reduce((a, b) => a + b.points, 0);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
-function start(title, seed) {
-  run = { title, set: deal(seed), at: 0, got: [] };
+function start(title, set) {
+  run = { title, set, at: 0, got: [] };
   marks = []; show('play'); ask();
 }
 function ask() {
   pin = shown = null; const c = run.set[run.at];
-  $('count').textContent = `Prompt ${run.at + 1} of 5`; sail();
-  $('clue').textContent = c.text; $('result').hidden = true;
+  $('count').textContent = `Prompt ${run.at + 1} of ${run.set.length}`; sail();
+  $('clue').textContent = c.text; $('result').hidden = true; $('side').scrollTop = 0;
   $('go').textContent = 'Drop Pin'; $('go').disabled = true; say('Tap a country on the map');
   if (zoom > 2.5) flyTo(ground(W / 2, H / 2), 1); draw();
 }
 function lock() {
+
   const clue = run.set[run.at], pts = worth(clue), points = pts[pin.code] || 0;
   const top = clue.ok.slice().sort((a, b) => pts[b] - pts[a]);
   run.got.push({ clue, c: pin, spot: pin.spot, points, top: byCode[top[0]] }); shown = pts;
   sail(); say('');
   const others = top.filter((k) => k !== pin.code).slice(0, 3).map((k) => `${byCode[k].name} (${pts[k]} km)`);
   const head = el('div', 'head'); head.append(stamp(points), el('b', '', `${points} km`));
-  $('result').replaceChildren(head, el('h3', '', pin.name), el('p', '', `${points ? '' : 'Doesn’t fit the prompt. '}${clue.ok.length} countries fit, coloured on the map by rarity. Others that go furthest: ${others.join(', ')}.`), key());
-  $('result').hidden = false;
-  $('go').textContent = run.at < 4 ? 'Next Prompt' : 'On to Camp'; flyTo(pin.spot, 1);
+  const fits = clue.ok.length > 1 ? `${clue.ok.length} countries fit, coloured on the map by rarity.` : 'Only one country fits. It’s the gold one on the map.', miss = 'Doesn’t fit the prompt.';
+  $('result').replaceChildren(head, el('h3', '', pin.name), ...(clue.item
+    ? [el('p', '', clue.why[pin.code] || clue.near[pin.code] || miss), ...(clue.tag && !points ? [] : [packed(clue)]), el('p', '', fits)]
+    : [el('p', '', `${points ? '' : miss + ' '}${fits} Others that go furthest: ${others.join(', ')}.`)]), ...(clue.ok.length > 1 ? [key()] : []));
+  $('result').hidden = false; $('side').scrollTop = $('result').offsetTop - 2; // on phones, bring the result into view
+  $('go').textContent = run.at < run.set.length - 1 ? 'Next Prompt' : 'On to Camp'; flyTo(pin.spot, 1);
+}
+// A link that opens the embedded screenshot in a new tab. Only ever added after the right final answer.
+let ticket = '';
+function ticketLink() {
+  ticket ||= URL.createObjectURL(new Blob([Uint8Array.from(atob(reservation), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+  const a = el('a', 'ticket', 'See the reservation'); a.href = ticket; a.target = '_blank'; return a;
+}
+function packed(clue) {
+  const box = el('div', 'packed'), t = el('div'); t.append(el('span', 'tag', clue.tag || 'Packed for the expedition'), el('b', '', clue.item), el('p', '', clue.note));
+  if (clue.tag && reservation) t.append(ticketLink());
+  box.append(icon(clue.icon), t); return box;
 }
 function stamp(points) {
-  const s = el('span', 'stamp', points ? NAMES[level(points)] : 'Miss'); s.style.color = points > 0 && level(points) > 2 ? INK[level(points)] : points ? '#7a5312' : '#41607f'; return s;
+  const s = el('span', 'stamp', points ? NAMES[level(points)] : 'Miss'); s.classList.add(`t${level(points)}`); return s;
 }
 function key() {
   const k = el('ul', 'key');
@@ -253,18 +269,22 @@ function key() {
 }
 $('go').onclick = () => {
   if (!shown) return pin && lock();
-  if (++run.at < 5) return ask();
+  if (++run.at < run.set.length) return ask();
   pin = shown = null; marks = run.got; show('end');
   $('sum').textContent = `${total()} km`; $('which').textContent = run.title;
   $('rows').replaceChildren(...run.got.map((r) => {
-    const li = el('li'), t = el('div'); t.append(el('b', '', r.c.name), el('span', '', r.clue.text), el('span', '', r.points ? NAMES[level(r.points)] : 'Miss'));
-    if (r.points < 100) t.append(el('span', 'best', `A gem: ${r.top.name}, 100 km`));
-    const p = el('strong', '', r.points); p.style.borderColor = r.points ? INK[level(r.points)] : '#9a917c'; li.append(p, t); return li;
+    const li = el('li'), t = el('div'); t.append(el('b', '', r.c.name), el('span', '', r.clue.text), el('span', `t${level(r.points)}`, r.points ? NAMES[level(r.points)] : 'Miss'));
+    if (r.clue.tag && !r.points) t.append(el('span', '', 'Your destination: still a mystery'));
+    else if (r.clue.item) t.append(el('span', '', r.clue.tag ? `${r.clue.tag}: ${r.clue.item}` : `Packed: ${r.clue.item.toLowerCase()}`));
+    else if (r.points < 100) t.append(el('span', 'best', `A gem: ${r.top.name}, 100 km`));
+    const p = el('strong', '', r.points); p.style.borderColor = r.points ? INK[level(r.points)] : '#8fa4bf'; li.append(p, t); return li;
   }));
+  $('riddle').hidden = !run.set[0].item;
+  $('riddle').textContent = 'The towel, the cat food and the tulips are packed. ' + (run.got.at(-1).points ? 'You’re going to Istanbul!' : 'But where are you going? Play the Daily Expedition again to find out.');
+  if (run.set[0].item && run.got.at(-1).points && reservation) $('riddle').append(' ', ticketLink());
   size(); $('again').focus({ preventScroll: true });
 };
-const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
-const daily = () => start('Daily Expedition', today()), fresh = () => start('Random Expedition', (Math.random() * 2 ** 31) | 0);
+const daily = () => start('Daily Expedition', expedition), fresh = () => start('Random Expedition', deal((Math.random() * 2 ** 31) | 0));
 $('daily').onclick = daily; $('random').onclick = $('again').onclick = fresh; $('back').onclick = () => { run = null; marks = []; show('home'); };
 $('date').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
 document.documentElement.style.setProperty('--paper', `url(${paperTile('#f8eedb', 1).toDataURL()})`);

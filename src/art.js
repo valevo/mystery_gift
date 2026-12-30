@@ -21,6 +21,20 @@ export function paperTile(color, d) {
   return c;
 }
 
+// Small pictures of what gets packed. One letter per pixel.
+const SHADES = { k: '#2b2118', w: '#fff6e2', r: '#bf332b', b: '#437f8d', g: '#3e7b4c', y: '#e0a83c', p: '#e8788a', s: '#c9b48c', d: '#8a5a34' };
+const ICONS = {
+  city: ['................', '.......y........', '..k....k....k...', '..k....k....k...', '.kwk..kbk..kwk..', '..w..kbbbk..w...', '..w.kbbbbbk.w...', '.kwkbbbbbbbkwk..', '..wkkkkkkkkkw...', '..wbwwwwwwwbw...', '..wwwkwkwkwww...', '..wwwkwkwkwww...', '.kkkkkkkkkkkkk..', 'ggggggggggggggg.', 'bbwwbbbbbwwbbbb.', 'bbbbbwwbbbbbbbb.'],
+  towel: ['................', '.kkkkkkkkkkkkkk.', '.kwwwwwwwwwwwwk.', '.kbbbbbbbbbbbbk.', '.kwwwwwwwwwwwwk.', '.krrrrrrrrrrrrk.', '.kwwwwwwwwwwwwk.', '.kwwwwwwwwwwwwk.', '.kwwwwwwwwwwwwk.', '.krrrrrrrrrrrrk.', '.kwwwwwwwwwwwwk.', '.kbbbbbbbbbbbbk.', '.kwwwwwwwwwwwwk.', '.kkkkkkkkkkkkkk.', '..s.s.s.s.s.s...', '..s.s.s.s.s.s...'],
+  cats: ['..k......k......', '.kyk....kyk.....', '.kyykkkkyyk.....', '.kyyyyyyyyk.....', '.kykyyyykyk.....', '.kyyyppyyyk..kk.', '.kywwkkwwyk.kyyk', '..kyyyyyyk...kyk', '..kyyyyyyykkkyyk', '..kyyyyyyyyyyyk.', '..kywwyyyyyyyk..', '..kywwyyyyyyyk..', '..kyykyykyykyk..', '..kkkkkkkkkkkk..', '.........d.d.d..', '........rrrrrrr.'],
+  tulip: ['................', '....k..kk..k....', '...krkkrrkkrk...', '...krrkrrkrrk...', '...krrrrrrrrk...', '...krprrrrrrk...', '...krprrrrrrk...', '....krrrrrrk....', '.....kkkkkk.....', '..k....gg....k..', '.kgk...gg...kgk.', '.kggk..gg..kggk.', '..kggk.gg.kggk..', '...kggkggkggk...', '....kggggggk....', '.....kkkkkk.....'],
+};
+export function icon(name) {
+  const [c, g] = sheet(16, 16);
+  ICONS[name].forEach((row, y) => [...row].forEach((k, x) => { if (SHADES[k]) { g.fillStyle = SHADES[k]; g.fillRect(x, y, 1, 1); } }));
+  c.className = 'icon'; c.setAttribute('aria-hidden', 'true'); return c;
+}
+
 // A boat leaving harbour for the far islands. `go` runs 0..1 along the crossing.
 export function scene(cv, go, big) {
   const g = cv.getContext('2d'), w = cv.width, h = cv.height, r = rng(11), sea = Math.round(h * 0.6);
